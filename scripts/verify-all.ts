@@ -17,6 +17,7 @@ import {
   simulateLLN,
 } from "../src/lib/analytics/probability";
 import { analyzeAllUnivariate } from "../src/lib/analytics/univariate";
+import playerPhotos from "../data/player_photos.json";
 import { loadDataset } from "../src/lib/dataset-store";
 import { findPlayers, leaguePercentile, strengthThresholds, type ScoutFilters } from "../src/lib/scouting";
 import { extractPlayersFromHtml } from "../src/lib/scraper/understat";
@@ -217,10 +218,17 @@ async function main() {
   assert.equal(search({ position: "F" }), "ba");
   assert.equal(search({ club: "Getafe" }), "ac");
   assert.equal(search({ minMinutes: 1000, need: "regular" }), "ba");
-  assert.equal(leaguePercentile(squad, squad[1], "goals"), 66);
-  assert.equal(leaguePercentile(squad, squad[2], "goals"), 0);
+  assert.equal(leaguePercentile(squad, (p) => p.goals, 6), 66);
+  assert.equal(leaguePercentile(squad, (p) => p.goals, 0), 0);
   assertNoNaN(strengthThresholds(dataset.rows), "strengthThresholds");
   console.log("[PASS] 6. Pencarian pemain (nama tanpa aksen, posisi, klub, menit, kebutuhan)");
+
+  // 7. Every photo needs a Wikimedia source and the credit its licence requires
+  for (const [id, photo] of Object.entries(playerPhotos)) {
+    assert.match(photo.src, /^https:\/\/(upload|thumb)\.wikimedia\.org\//, `Sumber foto ${id}`);
+    assert.ok(photo.author && photo.license && photo.page, `Kredit foto ${id} tidak lengkap`);
+  }
+  console.log(`[PASS] 7. Kredit ${Object.keys(playerPhotos).length} foto pemain lengkap`);
 
   console.log("=== ALL PLAYER PIPELINE VERIFICATIONS PASSED ===");
 }

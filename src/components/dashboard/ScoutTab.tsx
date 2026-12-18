@@ -15,6 +15,7 @@ import {
   type ScoutNeed,
   type ScoutPosition,
 } from "@/lib/scouting";
+import { PhotoCredit, PlayerPhoto } from "./PlayerPhoto";
 
 const NO_FILTERS: ScoutFilters = {
   name: "",
@@ -50,7 +51,7 @@ function describeFinishing(p: CleanPlayerRow): string {
     : `Mencetak ${diff} gol lebih sedikit dari perkiraan peluangnya.`;
 }
 
-function StatBar({
+export function StatBar({
   label,
   value,
   percentile,
@@ -315,13 +316,18 @@ export function ScoutTab({ rows }: { rows: CleanPlayerRow[] }) {
               key={`${p.season}-${p.understat_id}`}
               className="flex animate-rise flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:-translate-y-1 hover:border-blue-600 hover:shadow-lg"
             >
-              <h3 className="text-lg font-bold text-slate-900">{p.player_name}</h3>
-              <p className="text-sm text-slate-700">{playerClubs(p).join(" dan ")}</p>
-              <p className="text-sm text-blue-800">
-                {positions.length > 0
-                  ? positions.join(", ")
-                  : "Pemain pengganti (posisi tidak tercatat)"}
-              </p>
+              <div className="flex items-center gap-4">
+                <PlayerPhoto player={p} className="h-20 w-20 rounded-2xl" />
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-slate-900">{p.player_name}</h3>
+                  <p className="text-sm text-slate-700">{playerClubs(p).join(" dan ")}</p>
+                  <p className="text-sm text-blue-800">
+                    {positions.length > 0
+                      ? positions.join(", ")
+                      : "Pemain pengganti (posisi tidak tercatat)"}
+                  </p>
+                </div>
+              </div>
               <p className="mt-3 text-sm leading-relaxed text-slate-800">{summarize(p)}</p>
 
               {strengths.length > 0 && (
@@ -361,7 +367,7 @@ export function ScoutTab({ rows }: { rows: CleanPlayerRow[] }) {
                       key={need}
                       label={SCOUT_NEEDS[need].stat}
                       value={SCOUT_NEEDS[need].value(p)}
-                      percentile={leaguePercentile(rows, p, need)}
+                      percentile={leaguePercentile(rows, SCOUT_NEEDS[need].value, SCOUT_NEEDS[need].value(p))}
                     />
                   ))}
                 </div>
@@ -374,6 +380,9 @@ export function ScoutTab({ rows }: { rows: CleanPlayerRow[] }) {
                   </li>
                   <li>{describeFinishing(p)}</li>
                 </ul>
+                <div className="mt-3">
+                  <PhotoCredit player={p} />
+                </div>
               </details>
               <button
                 type="button"
@@ -408,6 +417,7 @@ export function ScoutTab({ rows }: { rows: CleanPlayerRow[] }) {
       <p className="text-sm text-slate-600">
         Tanda bintang berarti pemain termasuk 10% teratas di liga untuk hal tersebut.
         Angka ini membantu menyaring calon, bukan pengganti pengamatan langsung.
+        Foto dari Wikimedia Commons; nama fotografer ada di &quot;Lihat detail&quot;.
       </p>
 
       {compared.length > 0 && (
@@ -459,8 +469,13 @@ export function ScoutTab({ rows }: { rows: CleanPlayerRow[] }) {
           <div className={`mt-4 grid gap-6 ${compared.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
             {compared.map((p) => (
               <div key={p.understat_id} className="rounded-2xl bg-page p-4">
-                <h3 className="text-lg font-bold text-slate-900">{p.player_name}</h3>
-                <p className="text-sm text-slate-700">{playerClubs(p).join(" dan ")}</p>
+                <div className="flex items-center gap-3">
+                  <PlayerPhoto player={p} className="h-16 w-16 rounded-2xl" />
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-bold text-slate-900">{p.player_name}</h3>
+                    <p className="text-sm text-slate-700">{playerClubs(p).join(" dan ")}</p>
+                  </div>
+                </div>
                 <div className="mt-4 space-y-4">
                   {NEEDS.map((need) => {
                     const { stat, value } = SCOUT_NEEDS[need];
@@ -469,7 +484,7 @@ export function ScoutTab({ rows }: { rows: CleanPlayerRow[] }) {
                         key={need}
                         label={stat}
                         value={value(p)}
-                        percentile={leaguePercentile(rows, p, need)}
+                        percentile={leaguePercentile(rows, value, value(p))}
                         best={value(p) === Math.max(...compared.map(value))}
                       />
                     );

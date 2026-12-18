@@ -69,7 +69,9 @@ Halaman lain adalah lab statistik untuk analisis lanjutan.
 ### 5. Penilai Pemain AI (model ScoutPulse)
 - Model Gaussian Naive Bayes yang memprediksi apakah seorang pemain termasuk pencetak gol elit (10% teratas).
 - Confusion matrix, akurasi, precision, dan recall, dibandingkan dengan baseline yang selalu menebak kelas mayoritas.
-- Form untuk menguji `POST /api/classify`, lengkap dengan contoh input valid (200) dan input mustahil (422).
+- Pilih pemain dari daftar berfoto, dan AI langsung menjelaskan peluangnya dengan bahasa sehari-hari, lengkap dengan angka yang dilihatnya dan jumlah gol sebenarnya.
+- "Isi angka sendiri" untuk pemain di luar data, sekaligus menguji `POST /api/classify` dengan contoh valid (200) dan angka mustahil (422).
+- Confusion matrix dan Grafik 8 ada di "Lihat rincian statistik".
 
 Hasil model pada dataset bawaan (413 data latih, 177 data uji, ambang elit ≥ 4 gol):
 
@@ -92,6 +94,7 @@ Peluang dari model dikalibrasi dengan Platt scaling, karena Naive Bayes mentah t
 | `npm run lint` | Memeriksa tipe TypeScript |
 | `npm run verify` | Menguji data, perhitungan, model, dan validasi API |
 | `npm run scrape` | Memperbarui dataset musim 2024/25 |
+| `npm run photos` | Memperbarui daftar foto pemain dari Wikimedia Commons |
 | `npm run scrape -- 2023` | Mengambil musim lain (2023 berarti 2023/24) |
 
 ## Konfigurasi (opsional)
@@ -178,4 +181,5 @@ Teknologi: Next.js 16, React 19, TypeScript 7, Tailwind CSS 4, Recharts 3, Zod 4
 - **Sumber data sedang bermasalah.** Per 18 Desember 2026, Understat menampilkan halaman pemeliharaan dan Wayback Machine membatasi permintaan (HTTP 429), sehingga `npm run scrape` bisa gagal. Dataset bawaan tetap bisa dipakai.
 - **Musim yang belum selesai saat diarsipkan bisa tidak lengkap.** Periksa tanggal "Data per" di bagian atas dashboard.
 - **Posisi pemain adalah perkiraan.** Understat mengurutkan kode posisi menurut abjad dan aplikasi memakai yang pertama, jadi pemain serbabisa bisa tercatat sebagai bek. `SUB` berarti pemain hanya tampil sebagai pengganti.
+- **Tidak semua pemain punya foto.** Foto berlisensi bebas dimuat langsung dari Wikimedia Commons, jadi butuh internet. Pemain lain memakai gambar ilustrasi.
 - **Prediksi model bukan penilaian scouting lengkap.** Model hanya melihat menit bermain, xG, tembakan, operan kunci, dan assist dalam satu musim.

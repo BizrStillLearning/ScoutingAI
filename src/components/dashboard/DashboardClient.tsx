@@ -108,7 +108,7 @@ export function DashboardClient({ initial }: { initial: DashboardInitialData }) 
     {
       id: "classifier",
       label: "Penilai Pemain AI",
-      subtitle: "Model ScoutPulse dan uji API",
+      subtitle: "Perkirakan peluang mencetak gol",
       icon: <Cpu className="h-4 w-4" />,
     },
   ];
@@ -382,7 +382,7 @@ export function DashboardClient({ initial }: { initial: DashboardInitialData }) 
             />
           )}
           {activeTab === "classifier" && (
-            <ClassifierTab metrics={data.modelMetrics} />
+            <ClassifierTab metrics={data.modelMetrics} rows={data.rows} />
           )}
         </main>
       </div>

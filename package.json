@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "tsc --noEmit",
     "scrape": "tsx scripts/scrape-players.ts",
+    "photos": "tsx scripts/fetch-photos.ts",
     "verify": "tsx scripts/verify-all.ts"
   },
   "dependencies": {

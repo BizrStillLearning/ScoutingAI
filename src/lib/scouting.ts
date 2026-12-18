@@ -99,14 +99,12 @@ export function findPlayers(
     .sort((a, b) => value(b) - value(a) || b.minutes - a.minutes);
 }
 
-/** Share of the league (0-100) with a lower value than this player. */
+/** Share of the league (0-100) with a lower value than `own`. */
 export function leaguePercentile(
   rows: CleanPlayerRow[],
-  player: CleanPlayerRow,
-  need: ScoutNeed
+  value: (player: CleanPlayerRow) => number,
+  own: number
 ): number {
-  const { value } = SCOUT_NEEDS[need];
-  const own = value(player);
   return Math.floor(
     (rows.filter((p) => value(p) < own).length / rows.length) * 100
   );
