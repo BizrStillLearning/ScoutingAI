@@ -26,6 +26,7 @@ import type {
   IdempotencyVerification,
   PrimaryPosition,
 } from "@/lib/analytics/types";
+import { normalizeSearch } from "@/lib/scouting";
 
 interface OverviewTabProps {
   rows: CleanPlayerRow[];
@@ -49,11 +50,11 @@ type SortKey =
   | "goals_per_90";
 
 const POSITION_COLORS: Record<PrimaryPosition, string> = {
-  DF: "#06B6D4",
-  MF: "#10B981",
-  FW: "#F59E0B",
-  GK: "#F43F5E",
-  SUB: "#94A3B8",
+  DF: "#2563EB",
+  MF: "#047857",
+  FW: "#B45309",
+  GK: "#BE123C",
+  SUB: "#475569",
 };
 
 const POSITION_NAMES_ID: Record<PrimaryPosition, string> = {
@@ -63,15 +64,6 @@ const POSITION_NAMES_ID: Record<PrimaryPosition, string> = {
   GK: "Kiper (GK)",
   SUB: "Pengganti (SUB)",
 };
-
-// "Julian Alvarez" must match "Julián Álvarez"; ø has no NFD decomposition.
-function normalizeSearch(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/ø/g, "o");
-}
 
 export function OverviewTab({ rows, audit, idempotency }: OverviewTabProps) {
   const [search, setSearch] = useState("");
@@ -172,88 +164,88 @@ export function OverviewTab({ rows, audit, idempotency }: OverviewTabProps) {
   const columns: { key: SortKey; label: string; align?: "left" | "right" }[] = [
     { key: "player_name", label: "Pemain", align: "left" },
     { key: "team_title", label: "Klub", align: "left" },
-    { key: "primary_position", label: "Pos", align: "left" },
-    { key: "games", label: "Main", align: "right" },
+    { key: "primary_position", label: "Posisi", align: "left" },
+    { key: "games", label: "Laga", align: "right" },
     { key: "minutes", label: "Menit", align: "right" },
     { key: "goals", label: "Gol", align: "right" },
-    { key: "assists", label: "Ast", align: "right" },
-    { key: "shots", label: "Shots", align: "right" },
-    { key: "key_passes", label: "KP", align: "right" },
+    { key: "assists", label: "Assist", align: "right" },
+    { key: "shots", label: "Tembakan", align: "right" },
+    { key: "key_passes", label: "Umpan kunci", align: "right" },
     { key: "xg", label: "xG", align: "right" },
     { key: "xa", label: "xA", align: "right" },
     { key: "xg_overperformance", label: "Gol - xG", align: "right" },
-    { key: "goals_per_90", label: "G/90", align: "right" },
+    { key: "goals_per_90", label: "Gol per 90 menit", align: "right" },
   ];
 
   return (
     <div className="space-y-6">
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>Pemain Aktif (minutes &gt; 0)</span>
-            <Users className="h-4 w-4 text-cyan-400" />
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between text-sm font-medium text-slate-600">
+            <span>Pemain yang bermain musim ini</span>
+            <Users className="h-4 w-4 text-blue-800" />
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-white">
+          <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
             {kpis.totalPlayers}
           </div>
-          <p className="mt-1 font-mono text-xs text-slate-400 tabular-nums">
-            {kpis.filteredOut} pemain cadangan (0 menit) disaring keluar
+          <p className="mt-1 font-mono text-sm text-slate-600 tabular-nums">
+            {kpis.filteredOut} pemain tanpa menit bermain tidak dihitung
           </p>
         </div>
 
-        <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>Validitas Data Pemain</span>
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between text-sm font-medium text-slate-600">
+            <span>Kelengkapan data</span>
+            <ShieldCheck className="h-4 w-4 text-emerald-800" />
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-emerald-400">
+          <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-emerald-800">
             {kpis.validityPct}%
           </div>
-          <p className="mt-1 font-mono text-xs text-slate-400 tabular-nums">
+          <p className="mt-1 font-mono text-sm text-slate-600 tabular-nums">
             {audit.totalCells - audit.missingCells}/{audit.totalCells} sel valid
           </p>
         </div>
 
-        <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>Top Skor La Liga</span>
-            <TrendingUp className="h-4 w-4 text-amber-400" />
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between text-sm font-medium text-slate-600">
+            <span>Pencetak gol terbanyak</span>
+            <TrendingUp className="h-4 w-4 text-amber-800" />
           </div>
-          <div className="mt-2 truncate text-lg font-bold text-white">
+          <div className="mt-2 text-lg font-bold text-slate-900">
             {kpis.topScorerName}
           </div>
-          <p className="mt-1 font-mono text-xs text-cyan-400 tabular-nums">
+          <p className="mt-1 font-mono text-sm text-blue-800 tabular-nums">
             {kpis.topScorerMeta}
           </p>
         </div>
 
-        <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>Overperformer xG Tertinggi</span>
-            <TrendingUp className="h-4 w-4 text-emerald-400" />
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between text-sm font-medium text-slate-600">
+            <span>Penyelesaian paling tajam</span>
+            <TrendingUp className="h-4 w-4 text-emerald-800" />
           </div>
-          <div className="mt-2 truncate text-lg font-bold text-white">
+          <div className="mt-2 text-lg font-bold text-slate-900">
             {kpis.topOverName}
           </div>
-          <p className="mt-1 font-mono text-xs tabular-nums text-emerald-400">
-            {kpis.topOverVal} gol di atas xG
+          <p className="mt-1 font-mono text-sm tabular-nums text-emerald-800">
+            {kpis.topOverVal} gol di atas perkiraan (xG)
           </p>
         </div>
       </div>
 
       {/* Grafik 1: Komposisi Posisi Pemain (Horizontal Bar Chart, X-Axis starts at 0) */}
-      <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4">
+      <div className="rounded-2xl border border-line bg-surface p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-white">
+            <h2 className="text-sm font-semibold text-slate-900">
               Grafik 1 — Komposisi Posisi Pemain Aktif La Liga (minutes &gt; 0)
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-slate-600">
               Distribusi pemain per posisi utama (DF, MF, FW, GK; SUB = hanya tampil sebagai pengganti) dengan sumbu X dimulai dari 0 untuk proporsi jujur.
             </p>
           </div>
-          <span className="rounded border border-[#1F2A3C] bg-[#0B0F17] px-2.5 py-1 font-mono text-xs text-slate-300 tabular-nums">
+          <span className="rounded border border-line bg-page px-2.5 py-1 font-mono text-sm text-slate-700 tabular-nums">
             Total: {rows.length} Pemain
           </span>
         </div>
@@ -266,35 +258,35 @@ export function OverviewTab({ rows, audit, idempotency }: OverviewTabProps) {
               margin={{ top: 5, right: 80, left: 20, bottom: 5 }}
             >
               <CartesianGrid
-                stroke="#1F2A3C"
+                stroke="#D5DFEE"
                 strokeDasharray="3 3"
                 horizontal={false}
               />
               <XAxis
                 type="number"
                 domain={[0, "dataMax + 20"]}
-                stroke="#94A3B8"
-                fontSize={11}
+                stroke="#475569"
+                fontSize={12}
               />
               <YAxis
                 type="category"
                 dataKey="label"
                 width={110}
-                stroke="#E2E8F0"
-                fontSize={11}
+                stroke="#1E293B"
+                fontSize={12}
               />
               <Tooltip
-                cursor={{ fill: "#1A2333" }}
+                cursor={{ fill: "#E2E8F0" }}
                 content={({ active, payload }) => {
                   if (!active || !payload || payload.length === 0) return null;
                   const item = payload[0].payload as (typeof positionData)[number];
                   return (
-                    <div className="rounded-md border border-[#1F2A3C] bg-[#0B0F17] p-2.5 text-xs shadow-lg">
-                      <div className="font-semibold text-white">{item.label}</div>
-                      <div className="mt-1 font-mono text-cyan-400 tabular-nums">
+                    <div className="rounded-lg border border-line bg-page p-2.5 text-sm shadow-lg">
+                      <div className="font-semibold text-slate-900">{item.label}</div>
+                      <div className="mt-1 font-mono text-blue-800 tabular-nums">
                         Jumlah: {item.count} pemain ({item.pct}%)
                       </div>
-                      <div className="mt-1 text-[11px] text-slate-400">
+                      <div className="mt-1 text-xs text-slate-600">
                         Sub-posisi terbanyak: {item.topRaw}
                       </div>
                     </div>
@@ -308,8 +300,8 @@ export function OverviewTab({ rows, audit, idempotency }: OverviewTabProps) {
                 <LabelList
                   dataKey="countLabel"
                   position="right"
-                  fill="#E2E8F0"
-                  fontSize={11}
+                  fill="#1E293B"
+                  fontSize={12}
                   className="font-mono tabular-nums"
                 />
               </Bar>
@@ -319,81 +311,82 @@ export function OverviewTab({ rows, audit, idempotency }: OverviewTabProps) {
       </div>
 
       {/* Idempotency Audit Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#1F2A3C] bg-[#131A26] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-4 py-3">
         <div className="flex items-center gap-3">
           <CheckCircle2
             className={`h-5 w-5 shrink-0 ${
-              idempotency.isIdempotent ? "text-emerald-400" : "text-rose-400"
+              idempotency.isIdempotent ? "text-emerald-800" : "text-rose-800"
             }`}
           />
           <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <span>Bukti Audit Pembersihan Idempoten (cleanPlayers)</span>
               <span
-                className={`rounded px-2 py-0.5 font-mono text-xs ${
+                className={`rounded px-2 py-0.5 font-mono text-sm ${
                   idempotency.isIdempotent
-                    ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
-                    : "border border-rose-500/30 bg-rose-500/15 text-rose-400"
+                    ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-800"
+                    : "border border-rose-500/30 bg-rose-500/15 text-rose-800"
                 }`}
               >
                 {idempotency.isIdempotent ? "LULUS (IDENTIK 100%)" : "GAGAL"}
               </span>
             </div>
-            <p className="mt-0.5 font-mono text-xs text-slate-400">
+            <p className="mt-0.5 font-mono text-sm text-slate-600">
               cleanPlayers(raw) [{idempotency.firstPassCount} pemain] === cleanPlayers(cleanPlayers(raw)) [{idempotency.secondPassCount} pemain]
             </p>
           </div>
         </div>
-        <div className="font-mono text-xs text-slate-400 tabular-nums">
+        <div className="font-mono text-sm text-slate-600 tabular-nums">
           Duplikat dihapus: {audit.duplicateIdsRemoved} | Kolom diaudit: {audit.totalColumns}
         </div>
       </div>
 
       {/* Interactive Player Table */}
-      <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2A3C] px-4 py-3">
+      <div className="rounded-2xl border border-line bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div>
-            <h3 className="text-sm font-semibold text-white">
-              Inspektor Dataset Pemain Individu La Liga ({filteredAndSorted.length} ditampilkan)
+            <h3 className="text-sm font-semibold text-slate-900">
+              Tabel Semua Pemain ({filteredAndSorted.length} cocok)
             </h3>
-            <p className="text-xs text-slate-400">
-              Menampilkan 100 teratas sesuai urutan & filter aktif. Unduh CSV untuk seluruh {rows.length} baris.
+            <p className="text-sm text-slate-600">
+              Klik judul kolom untuk mengurutkan. Tabel memuat paling banyak 100 pemain; unduh data untuk melihat semua {rows.length} pemain.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border border-[#1F2A3C] bg-[#0B0F17] p-0.5 font-mono text-xs">
+            <div className="flex flex-wrap rounded-lg border border-line bg-page p-0.5 font-mono text-sm">
               {(["ALL", "FW", "MF", "DF", "GK", "SUB"] as const).map((pos) => (
                 <button
                   key={pos}
+                  aria-pressed={posFilter === pos}
                   onClick={() => setPosFilter(pos)}
                   className={`rounded px-2.5 py-1 transition-colors ${
                     posFilter === pos
-                      ? "bg-cyan-500/20 text-cyan-300"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-blue-500/20 text-blue-800"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {pos === "ALL" ? "Semua" : pos}
+                  {pos === "ALL" ? "Semua" : POSITION_NAMES_ID[pos]}
                 </button>
               ))}
             </div>
             <div className="relative w-56">
-              <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-600" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari pemain / klub..."
                 aria-label="Cari pemain atau klub"
-                className="w-full rounded-md border border-[#1F2A3C] bg-[#0B0F17] py-1.5 pl-9 pr-3 text-xs text-slate-200 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                className="w-full rounded-lg border border-line bg-page py-1.5 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-500 focus:border-blue-600"
               />
             </div>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-[#1F2A3C] bg-[#0B0F17]/60 text-slate-400">
+              <tr className="border-b border-line bg-page/60 text-slate-600">
                 {columns.map((col) => (
                   <th
                     key={col.key}
@@ -411,7 +404,7 @@ export function OverviewTab({ rows, audit, idempotency }: OverviewTabProps) {
                     <button
                       type="button"
                       onClick={() => handleSort(col.key)}
-                      className="inline-flex cursor-pointer items-center gap-1 hover:text-white"
+                      className="inline-flex cursor-pointer items-center gap-1 hover:text-slate-900"
                     >
                       {col.label}
                       <ArrowDownUp className="h-3 w-3 opacity-50" />
@@ -420,65 +413,72 @@ export function OverviewTab({ rows, audit, idempotency }: OverviewTabProps) {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1F2A3C]">
+            <tbody className="divide-y divide-line">
               {filteredAndSorted.slice(0, 100).map((row) => (
                 <tr
                   key={row.understat_id}
-                  className="transition-colors hover:bg-[#1A2333]"
+                  className="transition-colors hover:bg-slate-100"
                 >
-                  <td className="whitespace-nowrap px-3 py-2 font-medium text-white">
+                  <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-900">
                     {row.player_name}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-slate-300">
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-700">
                     {row.team_title}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">
+                  <td className="px-3 py-2 font-mono text-sm">
                     <span
-                      className="rounded border border-[#1F2A3C] bg-[#0B0F17] px-1.5 py-0.5 text-[11px]"
+                      className="rounded border border-line bg-page px-1.5 py-0.5 text-xs"
                       style={{ color: POSITION_COLORS[row.primary_position] }}
                     >
                       {row.primary_position}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-300">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
                     {row.games}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-300">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
                     {row.minutes}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono font-bold tabular-nums text-white">
+                  <td className="px-3 py-2 text-right font-mono font-bold tabular-nums text-slate-900">
                     {row.goals}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-300">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
                     {row.assists}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-300">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
                     {row.shots}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-300">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
                     {row.key_passes}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-cyan-400">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-blue-800">
                     {row.xg.toFixed(2)}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-cyan-300">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-blue-800">
                     {row.xa.toFixed(2)}
                   </td>
                   <td
                     className={`px-3 py-2 text-right font-mono tabular-nums ${
                       row.xg_overperformance >= 0
-                        ? "text-emerald-400"
-                        : "text-rose-400"
+                        ? "text-emerald-800"
+                        : "text-rose-800"
                     }`}
                   >
                     {row.xg_overperformance >= 0 ? "+" : ""}
                     {row.xg_overperformance.toFixed(2)}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-amber-300">
+                  <td className="px-3 py-2 text-right font-mono tabular-nums text-amber-800">
                     {row.goals_per_90.toFixed(2)}
                   </td>
                 </tr>
               ))}
+              {filteredAndSorted.length === 0 && (
+                <tr>
+                  <td colSpan={columns.length} className="px-3 py-6 text-slate-700">
+                    Tidak ada pemain yang cocok. Periksa ejaan atau pilih posisi lain.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

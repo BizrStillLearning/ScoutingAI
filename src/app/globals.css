@@ -1,36 +1,37 @@
 @import "tailwindcss";
 
-:root {
-  --bg-obsidian: #0b0f17;
-  --bg-surface: #131a26;
-  --border-subtle: #1f2a3c;
-  --accent-emerald: #10b981;
-  --accent-cyan: #06b6d4;
-  --accent-rose: #f43f5e;
-  --accent-amber: #f59e0b;
+@theme {
+  --color-page: #f8fafc;
+  --color-surface: #ffffff;
+  --color-line: #d5dfee;
+  --color-control: #7688a3;
 }
 
-body {
-  background-color: #0b0f17;
-  color: #e2e8f0;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+@theme {
+  --animate-rise: rise 0.35s ease-out;
+  --animate-grow: grow 0.6s ease-out;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
 }
 
-/* Custom subtle scrollbars for dark analytics tables */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+:focus-visible {
+  outline: 3px solid var(--color-blue-600);
+  outline-offset: 2px;
 }
 
-::-webkit-scrollbar-track {
-  background: #0b0f17;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #1f2a3c;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

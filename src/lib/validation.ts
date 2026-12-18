@@ -3,31 +3,31 @@ import { z } from "zod";
 export const classifyInputSchema = z.object({
   player_name: z.string().trim().min(1).max(80).optional(),
   minutes: z
-    .number({ error: "minutes harus berupa angka" })
-    .min(0, "minutes tidak boleh negatif (>= 0)")
-    .max(3420, "minutes melampaui batas maksimal 38 × 90 menit (<= 3420)"),
+    .number({ error: "Menit bermain harus berupa angka" })
+    .min(0, "Menit bermain tidak boleh negatif")
+    .max(3420, "Menit bermain paling banyak 3420 (38 laga × 90 menit)"),
   xg: z
-    .number({ error: "xg harus berupa angka" })
-    .min(0, "xg tidak boleh negatif (>= 0)")
-    .max(60, "xg di luar rentang realistis pemain semusim (<= 60)"),
+    .number({ error: "Gol harapan (xG) harus berupa angka" })
+    .min(0, "Gol harapan (xG) tidak boleh negatif")
+    .max(60, "Gol harapan (xG) paling banyak 60 dalam semusim"),
   shots: z
-    .number({ error: "shots harus berupa angka" })
-    .min(0, "shots tidak boleh negatif (>= 0)")
-    .max(250, "shots di luar rentang realistis pemain semusim (<= 250)"),
+    .number({ error: "Tembakan harus berupa angka" })
+    .min(0, "Tembakan tidak boleh negatif")
+    .max(250, "Tembakan paling banyak 250 dalam semusim"),
   key_passes: z
-    .number({ error: "key_passes harus berupa angka" })
-    .min(0, "key_passes tidak boleh negatif (>= 0)")
-    .max(250, "key_passes di luar rentang realistis (<= 250)"),
+    .number({ error: "Umpan kunci harus berupa angka" })
+    .min(0, "Umpan kunci tidak boleh negatif")
+    .max(250, "Umpan kunci paling banyak 250 dalam semusim"),
   assists: z
-    .number({ error: "assists harus berupa angka" })
-    .min(0, "assists tidak boleh negatif (>= 0)")
-    .max(50, "assists di luar rentang realistis (<= 50)"),
+    .number({ error: "Assist harus berupa angka" })
+    .min(0, "Assist tidak boleh negatif")
+    .max(50, "Assist paling banyak 50 dalam semusim"),
 }).superRefine((v, ctx) => {
   if (v.minutes === 0 && v.xg + v.shots + v.key_passes + v.assists > 0) {
     ctx.addIssue({
       code: "custom",
       path: ["minutes"],
-      message: "minutes harus > 0 bila pemain memiliki statistik lain",
+      message: "Menit bermain harus lebih dari 0 jika statistik lain terisi",
     });
   }
   // One shot is worth at most 1 xG.
@@ -35,7 +35,7 @@ export const classifyInputSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["xg"],
-      message: "xg tidak mungkin melebihi jumlah shots",
+      message: "Gol harapan (xG) tidak mungkin melebihi jumlah tembakan",
     });
   }
 });

@@ -18,6 +18,7 @@ import {
 } from "../src/lib/analytics/probability";
 import { analyzeAllUnivariate } from "../src/lib/analytics/univariate";
 import { loadDataset } from "../src/lib/dataset-store";
+import { findPlayers, leaguePercentile, strengthThresholds, type ScoutFilters } from "../src/lib/scouting";
 import { extractPlayersFromHtml } from "../src/lib/scraper/understat";
 import { POST as bayesPost } from "../src/app/api/analytics/bayes/route";
 import { POST as classifyPost } from "../src/app/api/classify/route";
@@ -114,6 +115,14 @@ async function main() {
     key_passes: 22,
     assists: 5,
   });
+  assert.ok(
+    metrics.brierScore < metrics.uncalibratedBrierScore,
+    "Kalibrasi harus membuat probabilitas lebih akurat di data uji"
+  );
+  assert.ok(
+    pred.probabilities.p_elite > 0.5 && pred.probabilities.p_elite < 0.95,
+    `Contoh harus condong elit tanpa terlalu yakin, didapat ${pred.probabilities.p_elite}`
+  );
   const probSum = pred.probabilities.p_elite + pred.probabilities.p_standard;
   assert.ok(
     Math.abs(probSum - 1.0) < 1e-5,
@@ -190,6 +199,28 @@ async function main() {
   Object.assign(process.env, { SCRAPE_TOKEN: "", NODE_ENV: "production" });
   assert.equal((await scrapePost(post())).status, 503);
   console.log("[PASS] 5. Guard body Bayes (422) & otorisasi POST /api/scrape (401/503)");
+
+  // 6. Scout search
+  const base = dataset.rows[0];
+  const squad = [
+    { ...base, understat_id: "a", player_name: "Julián Álvarez", team_title: "Osasuna,Getafe", position_raw: "F S", goals: 5, minutes: 1000 },
+    { ...base, understat_id: "b", player_name: "Federico Valverde", team_title: "Real Madrid", position_raw: "D F M S", goals: 6, minutes: 3000 },
+    { ...base, understat_id: "c", player_name: "Cadangan", team_title: "Getafe", position_raw: "S", goals: 0, minutes: 10 },
+  ];
+  const search = (change: Partial<ScoutFilters>) =>
+    findPlayers(squad, { name: "", position: "", club: "", minMinutes: 0, need: "goals", ...change })
+      .map((p) => p.understat_id)
+      .join("");
+  assert.equal(search({}), "bac");
+  assert.equal(search({ name: "alvarez julian" }), "a");
+  assert.equal(search({ position: "M" }), "b");
+  assert.equal(search({ position: "F" }), "ba");
+  assert.equal(search({ club: "Getafe" }), "ac");
+  assert.equal(search({ minMinutes: 1000, need: "regular" }), "ba");
+  assert.equal(leaguePercentile(squad, squad[1], "goals"), 66);
+  assert.equal(leaguePercentile(squad, squad[2], "goals"), 0);
+  assertNoNaN(strengthThresholds(dataset.rows), "strengthThresholds");
+  console.log("[PASS] 6. Pencarian pemain (nama tanpa aksen, posisi, klub, menit, kebutuhan)");
 
   console.log("=== ALL PLAYER PIPELINE VERIFICATIONS PASSED ===");
 }

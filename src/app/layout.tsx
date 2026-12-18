@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ScoutingAI — Analitik Statistik & Pemodelan Prediktif La Liga",
+  title: "ScoutingAI: Cari dan Analisis Pemain La Liga",
   description:
-    "Platform analitik statistik real-time, probabilitas, distribusi, dan machine learning Gaussian Naive Bayes untuk dataset pemain La Liga (Understat).",
+    "Bantu pemandu bakat menemukan pemain La Liga sesuai kebutuhan, dilengkapi lab statistik dari data Understat.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <body className="min-h-screen bg-[#0B0F17] text-slate-200 font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+      <body className="min-h-screen bg-page text-slate-800 font-sans antialiased">
         {children}
       </body>
     </html>

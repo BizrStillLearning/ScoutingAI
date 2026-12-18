@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertTriangle, CheckCircle2, Play, ShieldAlert, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldAlert, Sparkles } from "lucide-react";
 import type { GaussianNBMetrics } from "@/lib/analytics/types";
 
 interface ClassifierTabProps {
@@ -19,90 +19,72 @@ interface ClassifierTabProps {
 }
 
 interface ClassifyApiResponse {
-  http_status?: number;
   player_name?: string;
-  prediction?: string;
-  probabilities?: { p_elite: number; p_standard: number };
   scout_score_pct?: number;
   recommendation?: string;
   error?: string;
+  field_errors?: Partial<Record<string, string[]>>;
 }
 
-export function ClassifierTab({ metrics }: ClassifierTabProps) {
-  const [playerName, setPlayerName] = useState("Kandidat Penyerang La Liga");
-  const [minutes, setMinutes] = useState("1200");
-  const [xg, setXg] = useState("8.5");
-  const [shots, setShots] = useState("42");
-  const [keyPasses, setKeyPasses] = useState("22");
-  const [assists, setAssists] = useState("5");
+const FIELDS = [
+  { id: "minutes", label: "Menit bermain", hint: "0 sampai 3420" },
+  { id: "shots", label: "Tembakan", hint: "0 sampai 250" },
+  { id: "xg", label: "Gol harapan (xG)", hint: "Perkiraan gol dari peluangnya" },
+  { id: "key_passes", label: "Umpan kunci", hint: "Umpan yang berujung tembakan" },
+  { id: "assists", label: "Assist", hint: "0 sampai 50" },
+] as const;
 
+type FormValues = Record<(typeof FIELDS)[number]["id"] | "player_name", string>;
+
+const VALID_EXAMPLE: FormValues = {
+  player_name: "Contoh Penyerang",
+  minutes: "1200",
+  xg: "8.5",
+  shots: "42",
+  key_passes: "22",
+  assists: "5",
+};
+
+const IMPOSSIBLE_EXAMPLE: FormValues = {
+  player_name: "Contoh Angka Mustahil",
+  minutes: "5000",
+  xg: "-3",
+  shots: "-1",
+  key_passes: "10",
+  assists: "0",
+};
+
+export function ClassifierTab({ metrics }: ClassifierTabProps) {
+  const [values, setValues] = useState(VALID_EXAMPLE);
   const [httpStatus, setHttpStatus] = useState<number | null>(null);
-  const [responseJson, setResponseJson] = useState<string>("");
-  const [parsedResult, setParsedResult] = useState<ClassifyApiResponse | null>(
-    null
-  );
+  const [result, setResult] = useState<ClassifyApiResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function submitPayload(payload: Record<string, unknown>) {
+  async function submit(form: FormValues) {
+    setValues(form);
     setIsSubmitting(true);
     try {
       const res = await fetch("/api/classify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          player_name: form.player_name.trim() || undefined,
+          ...Object.fromEntries(FIELDS.map(({ id }) => [id, Number(form[id])])),
+        }),
       });
-      setHttpStatus(res.status);
       const data = (await res.json()) as ClassifyApiResponse;
-      setParsedResult(data);
-      setResponseJson(JSON.stringify(data, null, 2));
-    } catch (err) {
-      setHttpStatus(500);
-      setParsedResult(null);
-      setResponseJson(
-        JSON.stringify(
-          { error: err instanceof Error ? err.message : "Network error" },
-          null,
-          2
-        )
-      );
+      setHttpStatus(res.status);
+      setResult(data);
+    } catch {
+      setHttpStatus(null);
+      setResult({ error: "Server tidak bisa dihubungi. Coba lagi sebentar lagi." });
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  function handleValidPreset() {
-    setPlayerName("Pemain Elit Valid (Preset 200)");
-    setMinutes("1200");
-    setXg("8.5");
-    setShots("42");
-    setKeyPasses("22");
-    setAssists("5");
-    submitPayload({
-      player_name: "Pemain Elit Valid (Preset 200)",
-      minutes: 1200,
-      xg: 8.5,
-      shots: 42,
-      key_passes: 22,
-      assists: 5,
-    });
-  }
-
-  function handleInvalidPreset422() {
-    setPlayerName("Input Mustahil (Preset 422)");
-    setMinutes("5000");
-    setXg("-3");
-    setShots("-1");
-    setKeyPasses("10");
-    setAssists("0");
-    submitPayload({
-      player_name: "Input Mustahil (Preset 422)",
-      minutes: 5000,
-      xg: -3,
-      shots: -1,
-      key_passes: 10,
-      assists: 0,
-    });
-  }
+  // Never show 0% or 100%: the model only ever estimates.
+  const score = Math.min(99, Math.max(1, Math.round(result?.scout_score_pct ?? 0)));
 
   const cm = metrics.confusionMatrix;
 
@@ -111,88 +93,236 @@ export function ClassifierTab({ metrics }: ClassifierTabProps) {
     {
       name: "Akurasi Model",
       pct: Number((metrics.accuracy * 100).toFixed(1)),
-      color: "#10B981",
+      color: "#047857",
     },
     {
       name: "Baseline Trivial",
       pct: Number((metrics.trivialBaselineAccuracy * 100).toFixed(1)),
-      color: "#F59E0B",
+      color: "#B45309",
     },
     {
       name: "Precision (PPV)",
       pct: Number((metrics.precisionPPV * 100).toFixed(1)),
-      color: "#06B6D4",
+      color: "#2563EB",
     },
     {
       name: "Recall",
       pct: Number((metrics.recall * 100).toFixed(1)),
-      color: "#F43F5E",
+      color: "#BE123C",
     },
   ];
 
   return (
     <div className="space-y-6">
+      <div className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
+        <h2 className="text-xl font-bold text-slate-900">
+          Apakah pemain ini berpotensi menjadi pencetak gol teratas?
+        </h2>
+        <p className="mt-1 text-base text-slate-700">
+          Isi statistik satu musim, lalu AI memperkirakan peluangnya mencetak minimal{" "}
+          {metrics.d9GoalsThreshold} gol, batas kelompok pencetak gol teratas di liga.
+        </p>
+
+        <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit(values);
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label htmlFor="player_name" className="text-sm font-medium text-slate-800">
+                Nama pemain (boleh kosong)
+              </label>
+              <input
+                type="text"
+                id="player_name"
+                maxLength={80}
+                value={values.player_name}
+                onChange={(e) => setValues({ ...values, player_name: e.target.value })}
+                className="mt-1 min-h-11 w-full rounded-lg border border-control bg-surface px-3 text-base text-slate-900"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {FIELDS.map(({ id, label, hint }) => {
+                const error = result?.field_errors?.[id]?.[0];
+                return (
+                  <div key={id}>
+                    <label htmlFor={id} className="text-sm font-medium text-slate-800">
+                      {label}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      step={id === "xg" ? "any" : 1}
+                      id={id}
+                      value={values[id]}
+                      onChange={(e) => setValues({ ...values, [id]: e.target.value })}
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={`${id}-hint`}
+                      className={`mt-1 min-h-11 w-full rounded-lg border bg-surface px-3 text-base text-slate-900 ${
+                        error ? "border-rose-700" : "border-control"
+                      }`}
+                    />
+                    <p
+                      id={`${id}-hint`}
+                      className={`mt-1 text-sm ${error ? "text-rose-800" : "text-slate-600"}`}
+                    >
+                      {error ?? hint}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="min-h-11 w-full rounded-lg bg-blue-600 px-4 text-base font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+            >
+              {isSubmitting ? "Memproses..." : "Nilai pemain ini"}
+            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => submit(VALID_EXAMPLE)}
+                disabled={isSubmitting}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-control px-3 text-sm text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <CheckCircle2 aria-hidden className="h-4 w-4 text-emerald-800" />
+                Coba contoh pemain
+              </button>
+              <button
+                type="button"
+                onClick={() => submit(IMPOSSIBLE_EXAMPLE)}
+                disabled={isSubmitting}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-control px-3 text-sm text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <ShieldAlert aria-hidden className="h-4 w-4 text-rose-800" />
+                Coba angka mustahil
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-4">
+            <div role="status">
+              {!result && (
+                <p className="rounded-2xl bg-page p-5 text-base text-slate-700">
+                  Hasil penilaian akan muncul di sini.
+                </p>
+              )}
+              {result && httpStatus === 200 && (
+                <div key={score} className="animate-rise rounded-2xl bg-blue-50 p-5">
+                  <p className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                    <Sparkles aria-hidden className="h-5 w-5 text-blue-800" />
+                    {result.player_name}
+                  </p>
+                  <p className="mt-3 text-4xl font-bold text-blue-800">
+                    {score}%
+                  </p>
+                  <p className="text-sm text-slate-700">
+                    perkiraan peluang mencetak minimal {metrics.d9GoalsThreshold} gol semusim
+                  </p>
+                  <div aria-hidden className="mt-3 h-3 overflow-hidden rounded-full bg-blue-200">
+                    <div
+                      className="h-full origin-left animate-grow rounded-full bg-blue-600"
+                      style={{ width: `${score}%` }}
+                    />
+                  </div>
+                  <p className="mt-3 text-base text-slate-800">{result.recommendation}</p>
+                  <p className="mt-3 text-sm text-slate-600">
+                    Ini perkiraan, bukan kepastian. AI hanya melihat lima angka di form ini.
+                  </p>
+                </div>
+              )}
+              {result && httpStatus !== 200 && (
+                <div className="rounded-2xl bg-rose-50 p-5 text-base text-rose-900">
+                  {result.field_errors
+                    ? "Ada angka yang tidak masuk akal. Perbaiki kolom yang ditandai merah."
+                    : (result.error ?? "Penilaian gagal. Coba lagi.")}
+                </div>
+              )}
+            </div>
+            {result && (
+              <details className="text-sm text-slate-700">
+                <summary className="cursor-pointer py-2 font-medium text-blue-800 hover:underline">
+                  Lihat respons teknis (POST /api/classify
+                  {httpStatus !== null && `, HTTP ${httpStatus}`})
+                </summary>
+                <pre className="max-h-72 overflow-auto rounded-lg border border-line bg-page p-3 font-mono text-slate-800">
+                  {JSON.stringify(result, null, 2)}
+                </pre>
+              </details>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Grafik 8: Confusion Matrix 2x2 + Grouped Bar Chart */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4 lg:col-span-5">
-          <h2 className="text-sm font-semibold text-white">
+        <div className="rounded-2xl border border-line bg-surface p-4 lg:col-span-5">
+          <h2 className="text-sm font-semibold text-slate-900">
             Confusion Matrix 2×2 — GaussianNBScratch
           </h2>
-          <p className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
+          <p className="mt-0.5 font-mono text-sm text-slate-600 tabular-nums">
             Train 70%: {metrics.trainSize} | Test 30%: {metrics.testSize} | Ambang D9: ≥ {metrics.d9GoalsThreshold} gol
           </p>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5 font-mono text-xs tabular-nums">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 font-mono text-sm tabular-nums">
             <div className="rounded border border-emerald-500/40 bg-emerald-500/15 p-3">
-              <div className="text-emerald-300">True Positive (TP)</div>
-              <div className="mt-1 text-2xl font-bold text-white">{cm.tp}</div>
-              <div className="text-[11px] text-slate-400">Prediksi Elit, Aktual Elit</div>
+              <div className="text-emerald-800">True Positive (TP)</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{cm.tp}</div>
+              <div className="text-xs text-slate-600">Prediksi Elit, Aktual Elit</div>
             </div>
             <div className="rounded border border-amber-500/40 bg-amber-500/15 p-3">
-              <div className="text-amber-300">False Positive (FP)</div>
-              <div className="mt-1 text-2xl font-bold text-white">{cm.fp}</div>
-              <div className="text-[11px] text-slate-400">Prediksi Elit, Aktual Standar</div>
+              <div className="text-amber-800">False Positive (FP)</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{cm.fp}</div>
+              <div className="text-xs text-slate-600">Prediksi Elit, Aktual Standar</div>
             </div>
             <div className="rounded border border-rose-500/40 bg-rose-500/15 p-3">
-              <div className="text-rose-300">False Negative (FN)</div>
-              <div className="mt-1 text-2xl font-bold text-white">{cm.fn}</div>
-              <div className="text-[11px] text-slate-400">Prediksi Standar, Aktual Elit</div>
+              <div className="text-rose-800">False Negative (FN)</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{cm.fn}</div>
+              <div className="text-xs text-slate-600">Prediksi Standar, Aktual Elit</div>
             </div>
-            <div className="rounded border border-cyan-500/40 bg-cyan-500/15 p-3">
-              <div className="text-cyan-300">True Negative (TN)</div>
-              <div className="mt-1 text-2xl font-bold text-white">{cm.tn}</div>
-              <div className="text-[11px] text-slate-400">Prediksi Standar, Aktual Standar</div>
+            <div className="rounded border border-blue-500/40 bg-blue-500/15 p-3">
+              <div className="text-blue-800">True Negative (TN)</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{cm.tn}</div>
+              <div className="text-xs text-slate-600">Prediksi Standar, Aktual Standar</div>
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-3 font-mono text-xs text-slate-400 tabular-nums">
+          <div className="mt-3 flex flex-wrap gap-3 font-mono text-sm text-slate-600 tabular-nums">
             <span>Base Rate Train: {(metrics.trainingBaseRate * 100).toFixed(1)}%</span>
             <span>PPV Train: {(metrics.trainingPrecisionPPV * 100).toFixed(1)}%</span>
             <span>F1: {(metrics.f1Score * 100).toFixed(1)}%</span>
+            <span>
+              Brier: {metrics.brierScore.toFixed(3)} (sebelum kalibrasi{" "}
+              {metrics.uncalibratedBrierScore.toFixed(3)})
+            </span>
           </div>
         </div>
 
-        <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4 lg:col-span-7">
-          <h3 className="text-sm font-semibold text-white">
+        <div className="rounded-2xl border border-line bg-surface p-4 lg:col-span-7">
+          <h3 className="text-sm font-semibold text-slate-900">
             Grafik 8 — Perbandingan Akurasi Model, Baseline Trivial, Precision (PPV) & Recall
           </h3>
-          <div className="mt-3 h-52 w-full">
+          <div className="mt-3 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={metricChartData}
                 margin={{ top: 10, right: 16, left: 0, bottom: 5 }}
               >
                 <CartesianGrid
-                  stroke="#1F2A3C"
+                  stroke="#D5DFEE"
                   strokeDasharray="3 3"
                   vertical={false}
                 />
-                <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} />
-                <YAxis domain={[0, 100]} stroke="#94A3B8" fontSize={11} />
+                <XAxis dataKey="name" stroke="#475569" fontSize={12} interval={0} angle={-30} textAnchor="end" height={70} />
+                <YAxis domain={[0, 100]} stroke="#475569" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#0B0F17",
-                    borderColor: "#1F2A3C",
+                    backgroundColor: "#FFFFFF",
+                    borderColor: "#D5DFEE",
                     fontSize: "12px",
                   }}
                   formatter={(val) => [`${val ?? 0}%`, "Skor"]}
@@ -206,8 +336,8 @@ export function ClassifierTab({ metrics }: ClassifierTabProps) {
             </ResponsiveContainer>
           </div>
 
-          <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
-            <div className="mb-1 flex items-center gap-1.5 font-semibold text-amber-300">
+          <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-relaxed text-amber-800">
+            <div className="mb-1 flex items-center gap-1.5 font-semibold text-amber-800">
               <AlertTriangle className="h-4 w-4" />
               Jebakan Akurasi pada Kelas Tidak Seimbang:
             </div>
@@ -216,175 +346,6 @@ export function ClassifierTab({ metrics }: ClassifierTabProps) {
         </div>
       </div>
 
-      {/* ScoutPulse AI API Playground */}
-      <div className="rounded-lg border border-[#1F2A3C] bg-[#131A26] p-4">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-white">
-              Playground ScoutPulse AI — <span className="font-mono text-cyan-400">POST /api/classify</span>
-            </h3>
-            <p className="text-xs text-slate-400">
-              Guard Zod menolak angka negatif, minutes &gt; 3420, shots &gt; 250, xg &gt; 60, xg &gt; shots, atau statistik tanpa menit bermain dengan HTTP 422.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleValidPreset}
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Uji Pemain Elit Valid (HTTP 200)
-            </button>
-            <button
-              type="button"
-              onClick={handleInvalidPreset422}
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/25 disabled:opacity-50"
-            >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Uji Input Mustahil (HTTP 422)
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitPayload({
-                player_name: playerName.trim() || undefined,
-                minutes: Number(minutes),
-                xg: Number(xg),
-                shots: Number(shots),
-                key_passes: Number(keyPasses),
-                assists: Number(assists),
-              });
-            }}
-            className="space-y-3 lg:col-span-5"
-          >
-            <div>
-              <label htmlFor="player_name" className="block text-xs text-slate-400">Nama Pemain</label>
-              <input
-                type="text"
-                id="player_name"
-                value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
-                className="mt-1 w-full rounded border border-[#1F2A3C] bg-[#0B0F17] px-3 py-1.5 text-sm text-white focus:border-cyan-500 focus:outline-none"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="minutes" className="block font-mono text-xs text-slate-400">minutes (0–3420)</label>
-                <input
-                  type="number"
-                  required
-                  id="minutes"
-                  value={minutes}
-                  onChange={(e) => setMinutes(e.target.value)}
-                  className="mt-1 w-full rounded border border-[#1F2A3C] bg-[#0B0F17] px-3 py-1.5 font-mono text-sm text-white focus:border-cyan-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="xg" className="block font-mono text-xs text-slate-400">xg (0–60)</label>
-                <input
-                  type="number"
-                  required
-                  step="any"
-                  id="xg"
-                  value={xg}
-                  onChange={(e) => setXg(e.target.value)}
-                  className="mt-1 w-full rounded border border-[#1F2A3C] bg-[#0B0F17] px-3 py-1.5 font-mono text-sm text-white focus:border-cyan-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="shots" className="block font-mono text-xs text-slate-400">shots (0–250)</label>
-                <input
-                  type="number"
-                  required
-                  id="shots"
-                  value={shots}
-                  onChange={(e) => setShots(e.target.value)}
-                  className="mt-1 w-full rounded border border-[#1F2A3C] bg-[#0B0F17] px-3 py-1.5 font-mono text-sm text-white focus:border-cyan-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="key_passes" className="block font-mono text-xs text-slate-400">key_passes (0–250)</label>
-                <input
-                  type="number"
-                  required
-                  id="key_passes"
-                  value={keyPasses}
-                  onChange={(e) => setKeyPasses(e.target.value)}
-                  className="mt-1 w-full rounded border border-[#1F2A3C] bg-[#0B0F17] px-3 py-1.5 font-mono text-sm text-white focus:border-cyan-500 focus:outline-none"
-                />
-              </div>
-              <div className="col-span-2">
-                <label htmlFor="assists" className="block font-mono text-xs text-slate-400">assists (0–50)</label>
-                <input
-                  type="number"
-                  required
-                  id="assists"
-                  value={assists}
-                  onChange={(e) => setAssists(e.target.value)}
-                  className="mt-1 w-full rounded border border-[#1F2A3C] bg-[#0B0F17] px-3 py-1.5 font-mono text-sm text-white focus:border-cyan-500 focus:outline-none"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {isSubmitting ? "Memproses..." : "Analisis dengan ScoutPulse AI"}
-            </button>
-          </form>
-
-          <div className="space-y-3 lg:col-span-7">
-            {parsedResult && httpStatus === 200 && (
-              <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-                    <Sparkles className="h-4 w-4" />
-                    Rekomendasi ScoutPulse AI — {parsedResult.prediction}
-                  </div>
-                  <span className="font-mono text-xs font-bold text-white tabular-nums">
-                    Scout Score: {parsedResult.scout_score_pct}%
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-200">
-                  {parsedResult.recommendation}
-                </p>
-              </div>
-            )}
-
-            <div>
-              <div className="flex items-center justify-between rounded-t-md border border-b-0 border-[#1F2A3C] bg-[#0B0F17] px-3 py-2">
-                <span className="font-mono text-xs text-slate-400">
-                  Respons JSON Server
-                </span>
-                {httpStatus !== null && (
-                  <span
-                    className={`rounded px-2 py-0.5 font-mono text-xs font-bold ${
-                      httpStatus === 200
-                        ? "border border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
-                        : "border border-rose-500/40 bg-rose-500/20 text-rose-300"
-                    }`}
-                  >
-                    HTTP {httpStatus}
-                  </span>
-                )}
-              </div>
-              <pre className="h-52 overflow-auto rounded-b-md border border-[#1F2A3C] bg-[#0B0F17] p-3 font-mono text-xs text-slate-200">
-                {responseJson ||
-                  '// Klik "Uji Pemain Elit Valid (HTTP 200)" atau "Uji Input Mustahil (HTTP 422)" untuk demo langsung'}
-              </pre>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

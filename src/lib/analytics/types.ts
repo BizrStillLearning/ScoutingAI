@@ -320,6 +320,9 @@ export interface GaussianNBMetrics {
   precisionPPV: number;
   recall: number;
   f1Score: number;
+  /** Mean squared error of the test-set probabilities; lower is better. */
+  brierScore: number;
+  uncalibratedBrierScore: number;
   trainingBaseRate: number;
   trainingPrecisionPPV: number;
   accuracyParadoxNote: string;

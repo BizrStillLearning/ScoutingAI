@@ -21,6 +21,11 @@ export interface PlayerClassifierFeatures {
   assists: number;
 }
 
+interface LabeledSample {
+  features: number[];
+  label: PlayerTierLabel;
+}
+
 interface ClassStats {
   priorLog: number;
   means: number[];
@@ -36,6 +41,16 @@ const FEATURE_KEYS: (keyof PlayerClassifierFeatures)[] = [
 ];
 const POSITIVE_CLASS: PlayerTierLabel = "Talenta Elit (Elite Scorer)";
 const NEGATIVE_CLASS: PlayerTierLabel = "Pemain Standar (Standard)";
+const CALIBRATION_FOLDS = 5;
+
+function sigmoid(z: number): number {
+  return 1 / (1 + Math.exp(-z));
+}
+
+// Naive Bayes log-odds reach the hundreds because the features are correlated; compress them before scaling.
+function compress(logOdds: number): number {
+  return Math.sign(logOdds) * Math.log1p(Math.abs(logOdds));
+}
 
 /**
  * Pure TypeScript Gaussian Naive Bayes Classifier (ScoutPulse AI)
@@ -44,6 +59,7 @@ const NEGATIVE_CLASS: PlayerTierLabel = "Pemain Standar (Standard)";
  */
 export class GaussianNBScratch {
   private classStats = new Map<PlayerTierLabel, ClassStats>();
+  private calibration = { slope: 1, intercept: 0 };
   private isTrained = false;
   private metrics: GaussianNBMetrics | null = null;
   private varianceSmoothing = 1e-4;
@@ -83,8 +99,10 @@ export class GaussianNBScratch {
     const trainSet = indices.slice(0, splitIdx).map((i) => labeled[i]);
     const testSet = indices.slice(splitIdx).map((i) => labeled[i]);
 
-    this.fitRaw(trainSet);
+    this.fitCalibrated(trainSet);
 
+    let squaredError = 0;
+    let uncalibratedSquaredError = 0;
     let tp = 0;
     let fp = 0;
     let fn = 0;
@@ -94,6 +112,10 @@ export class GaussianNBScratch {
       const pred = this.predictVector(sample.features);
       const actualPos = sample.label === POSITIVE_CLASS;
       const predPos = pred.prediction === POSITIVE_CLASS;
+      const outcome = actualPos ? 1 : 0;
+      squaredError += (pred.p_elite - outcome) ** 2;
+      uncalibratedSquaredError +=
+        (sigmoid(this.logOdds(sample.features)) - outcome) ** 2;
 
       if (actualPos && predPos) tp++;
       else if (!actualPos && predPos) fp++;
@@ -135,7 +157,7 @@ export class GaussianNBScratch {
         : 0;
 
     // Refit on full active player dataset for live API inference
-    this.fitRaw(labeled);
+    this.fitCalibrated(labeled);
 
     this.metrics = {
       trainSize: trainSet.length,
@@ -150,6 +172,8 @@ export class GaussianNBScratch {
       precisionPPV: round(precisionPPV, 4),
       recall: round(recall, 4),
       f1Score: round(f1Score, 4),
+      brierScore: round(squaredError / testTotal, 4),
+      uncalibratedBrierScore: round(uncalibratedSquaredError / testTotal, 4),
       trainingBaseRate: round(trainingBaseRate, 4),
       trainingPrecisionPPV: round(trainingPrecisionPPV, 4),
       accuracyParadoxNote: `Karena kelas positif (Pencetak Gol Elit >= ${d9Threshold.toFixed(1)} gol) hanya sekitar ${(trainingBaseRate * 100).toFixed(1)}% populasi, baseline trivial ("Selalu Standar") otomatis meraih akurasi ${(trivialBaselineAccuracy * 100).toFixed(1)}%. Oleh sebab itu akurasi saja menyesatkan; Precision/PPV (${(precisionPPV * 100).toFixed(1)}%) dan Recall (${(recall * 100).toFixed(1)}%) adalah metrik utama evaluasi scouting.`,
@@ -158,9 +182,52 @@ export class GaussianNBScratch {
     return this.metrics;
   }
 
-  private fitRaw(
-    samples: { features: number[]; label: PlayerTierLabel }[]
-  ): void {
+  /** Platt scaling on out-of-fold log-odds, so 80% means about 8 in 10. */
+  private fitCalibrated(samples: LabeledSample[]): void {
+    const points: { z: number; positive: boolean }[] = [];
+    for (let fold = 0; fold < CALIBRATION_FOLDS; fold++) {
+      this.fitRaw(samples.filter((_, i) => i % CALIBRATION_FOLDS !== fold));
+      samples.forEach((s, i) => {
+        if (i % CALIBRATION_FOLDS !== fold) return;
+        points.push({
+          z: compress(this.logOdds(s.features)),
+          positive: s.label === POSITIVE_CLASS,
+        });
+      });
+    }
+    this.fitRaw(samples);
+
+    // Platt's smoothed targets keep the fit finite when the classes separate perfectly.
+    const positives = points.filter((p) => p.positive).length;
+    const positiveTarget = (positives + 1) / (positives + 2);
+    const negativeTarget = 1 / (points.length - positives + 2);
+
+    let slope = 0;
+    let intercept = Math.log((positives + 1) / (points.length - positives + 1));
+    for (let iter = 0; iter < 50; iter++) {
+      let gradSlope = 0;
+      let gradIntercept = 0;
+      let hSlope = 1e-9;
+      let hCross = 0;
+      let hIntercept = 1e-9;
+      for (const { z, positive } of points) {
+        const p = sigmoid(slope * z + intercept);
+        const error = p - (positive ? positiveTarget : negativeTarget);
+        const weight = p * (1 - p);
+        gradSlope += error * z;
+        gradIntercept += error;
+        hSlope += weight * z * z;
+        hCross += weight * z;
+        hIntercept += weight;
+      }
+      const det = hSlope * hIntercept - hCross * hCross;
+      slope -= (hIntercept * gradSlope - hCross * gradIntercept) / det;
+      intercept -= (hSlope * gradIntercept - hCross * gradSlope) / det;
+    }
+    this.calibration = { slope, intercept };
+  }
+
+  private fitRaw(samples: LabeledSample[]): void {
     const total = samples.length;
     const groups = new Map<PlayerTierLabel, number[][]>([
       [POSITIVE_CLASS, []],
@@ -215,11 +282,7 @@ export class GaussianNBScratch {
     );
   }
 
-  public predictVector(vector: number[]): {
-    prediction: PlayerTierLabel;
-    p_elite: number;
-    p_standard: number;
-  } {
+  private logOdds(vector: number[]): number {
     if (!this.isTrained) {
       throw new Error("Model GaussianNBScratch belum dilatih.");
     }
@@ -235,12 +298,16 @@ export class GaussianNBScratch {
       logNeg += this.logGaussianPdf(vector[f], negStats.means[f], negStats.vars[f]);
     }
 
-    const maxLog = Math.max(logPos, logNeg);
-    const expPos = Math.exp(logPos - maxLog);
-    const expNeg = Math.exp(logNeg - maxLog);
-    const sumExp = expPos + expNeg;
+    return logPos - logNeg;
+  }
 
-    const pElite = sumExp > 0 ? expPos / sumExp : 0.5;
+  public predictVector(vector: number[]): {
+    prediction: PlayerTierLabel;
+    p_elite: number;
+    p_standard: number;
+  } {
+    const { slope, intercept } = this.calibration;
+    const pElite = sigmoid(slope * compress(this.logOdds(vector)) + intercept);
     const pStandard = 1 - pElite;
 
     return {
@@ -264,10 +331,10 @@ export class GaussianNBScratch {
 
     const recommendation =
       pElite >= 0.7
-        ? "Prioritas Tinggi (Rekrut / Pantau Intensif): Profil peluang & kontribusi gol berada di klaster 10% teratas La Liga."
+        ? "Prioritas tinggi: statistiknya mirip pencetak gol teratas. Pantau langsung sebelum memutuskan."
         : pElite >= 0.35
-          ? "Potensial (Pantau Berkala): Indikator menyerang cukup menjanjikan namun perlu konfirmasi volume menit/xG lebih lanjut."
-          : "Standar Rotasi: Profil statistik belum memenuhi ambang batas pencetak gol elit La Liga.";
+          ? "Potensial: tanda-tandanya cukup baik, tetapi belum pasti. Pantau secara berkala."
+          : "Belum menonjol sebagai pencetak gol. Pemain ini mungkin unggul di peran lain.";
 
     return {
       prediction: res.prediction,

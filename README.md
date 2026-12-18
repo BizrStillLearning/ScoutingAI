@@ -1,6 +1,8 @@
 # ScoutingAI: Analitik Pemain La Liga
 
-Dashboard web untuk menganalisis statistik pemain La Liga: statistik deskriptif, korelasi dan regresi, probabilitas, serta klasifikasi pencetak gol elit. Seluruh perhitungan statistik dan model machine learning ditulis langsung dalam TypeScript, tanpa Python atau library statistik.
+![Ilustrasi pemandu bakat mengamati pemain di stadion](public/cover.svg)
+
+Aplikasi web untuk membantu pemandu bakat menemukan pemain La Liga, dilengkapi lab statistik: statistik deskriptif, korelasi dan regresi, probabilitas, serta klasifikasi pencetak gol elit. Seluruh perhitungan statistik dan model machine learning ditulis langsung dalam TypeScript, tanpa Python atau library statistik.
 
 Dataset bawaan berisi 590 pemain aktif musim 2024/25 dari [Understat](https://understat.com), diambil dari arsip Wayback Machine per 25 Mei 2025.
 
@@ -30,28 +32,41 @@ npm start
 
 ## Fitur
 
-### 1. Ringkasan & Pemain
+### Cari Pemain (halaman utama)
+Halaman untuk pemandu bakat, tanpa istilah statistik:
+- Cari berdasarkan nama, posisi, klub, dan pengalaman bermain.
+- Pilih kebutuhan: pencetak gol, pemberi umpan, penyelesai peluang, rajin menembak, atau andalan tim. Hasil diurutkan sesuai pilihan.
+- Pemain serbabisa muncul di setiap posisi yang pernah dimainkannya.
+- Tanda bintang menunjukkan hal yang membuat pemain masuk 10% teratas di liga.
+- Pilihan cepat di bagian atas langsung menampilkan penyerang tajam, gelandang kreatif, atau bek andalan.
+- "Lihat detail" menampilkan posisi pemain dibanding seluruh liga, dan "Bandingkan" menyandingkan 2 sampai 3 pemain.
+
+Data tidak memuat tekel, sapuan, atau penyelamatan, jadi kemampuan bertahan dan kiper perlu dinilai langsung.
+
+Halaman lain adalah lab statistik untuk analisis lanjutan.
+
+### 1. Ringkasan Liga
 - Kartu ringkasan: jumlah pemain, validitas data, top skor, dan pemain dengan gol terbanyak di atas xG.
 - Grafik komposisi posisi pemain.
 - Bukti idempotensi: membersihkan data dua kali menghasilkan data yang sama.
-- Tabel pemain yang bisa dicari (tanpa perlu mengetik aksen), difilter per posisi, dan diurutkan. Tabel menampilkan 100 baris teratas; data lengkap tersedia lewat **Download CSV**.
+- Tabel pemain yang bisa dicari (tanpa perlu mengetik aksen), difilter per posisi, dan diurutkan. Tabel menampilkan 100 baris teratas; data lengkap tersedia lewat **Unduh data (CSV)**.
 
-### 2. Lab Univariat & Outlier
+### 2. Sebaran Statistik (lab univariat dan outlier)
 - Mean, median, modus, varians, simpangan baku, kuartil, desil ke-9, dan skewness untuk 7 variabel.
 - Histogram gol dengan pagar atas Tukey serta daftar pemain outlier.
 - Perbandingan grafik bersumbu Y terpotong (menyesatkan) dengan grafik yang mulai dari 0 (jujur).
 
-### 3. Lab Bivariat & Regresi
+### 3. Hubungan Statistik (lab bivariat dan regresi)
 - Heatmap korelasi Pearson 7×7.
 - Scatter plot dan garis regresi OLS untuk xG vs gol dan tembakan vs gol.
 - Peringatan multikolinearitas untuk pasangan variabel dengan |r| ≥ 0,60.
 
-### 4. Probabilitas & LLN
+### 4. Peluang dan Simulasi (lab probabilitas dan LLN)
 - Perbandingan distribusi gol dengan model Poisson dan Binomial, termasuk rasio over-dispersion.
 - Simulasi Hukum Bilangan Besar dengan jumlah percobaan, peluang, dan seed yang bisa diubah.
 - Tabel kontingensi 2×2 dan kalkulator Teorema Bayes untuk melihat efek base-rate neglect.
 
-### 5. ScoutPulse AI & API
+### 5. Penilai Pemain AI (model ScoutPulse)
 - Model Gaussian Naive Bayes yang memprediksi apakah seorang pemain termasuk pencetak gol elit (10% teratas).
 - Confusion matrix, akurasi, precision, dan recall, dibandingkan dengan baseline yang selalu menebak kelas mayoritas.
 - Form untuk menguji `POST /api/classify`, lengkap dengan contoh input valid (200) dan input mustahil (422).
@@ -60,10 +75,12 @@ Hasil model pada dataset bawaan (413 data latih, 177 data uji, ambang elit ≥ 4
 
 | Metrik | Nilai |
 |---|---|
-| Akurasi | 92,1% |
+| Akurasi | 92,7% |
 | Baseline | 84,7% |
-| Precision | 72,4% |
-| Recall | 77,8% |
+| Precision | 79,2% |
+| Recall | 70,4% |
+
+Peluang dari model dikalibrasi dengan Platt scaling, karena Naive Bayes mentah terlalu yakin: pada 40 pembagian data acak, prediksi mendekati 100% hanya benar 77%. Setelah dikalibrasi, rata-rata prediksi mendekati kejadian sebenarnya.
 
 ## Perintah
 
@@ -101,7 +118,7 @@ Aplikasi membaca musim terbaru dari Supabase. Jika Supabase belum diatur, kosong
 
 ### Tombol scrape
 
-Di mode produksi, tombol **Scrape & Update Pemain** nonaktif sampai `SCRAPE_TOKEN` diisi. Setelah itu, browser meminta token saat tombol diklik. Jika `SCRAPE_TOKEN` tidak diisi, mode pengembangan tidak meminta token. `npm run scrape` tidak pernah membutuhkannya.
+Di mode produksi, tombol **Perbarui data** nonaktif sampai `SCRAPE_TOKEN` diisi. Setelah itu, browser meminta token saat tombol diklik. Jika `SCRAPE_TOKEN` tidak diisi, mode pengembangan tidak meminta token. `npm run scrape` tidak pernah membutuhkannya.
 
 ## Cara kerja scraper
 
