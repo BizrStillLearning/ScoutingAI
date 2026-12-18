@@ -1,0 +1,164 @@
+# ScoutingAI: Analitik Pemain La Liga
+
+Dashboard web untuk menganalisis statistik pemain La Liga: statistik deskriptif, korelasi dan regresi, probabilitas, serta klasifikasi pencetak gol elit. Seluruh perhitungan statistik dan model machine learning ditulis langsung dalam TypeScript, tanpa Python atau library statistik.
+
+Dataset bawaan berisi 590 pemain aktif musim 2024/25 dari [Understat](https://understat.com), diambil dari arsip Wayback Machine per 25 Mei 2025.
+
+## Mulai cepat
+
+Prasyarat: Node.js 20.9 atau lebih baru.
+
+```bash
+npm install
+npm run dev
+```
+
+Buka http://localhost:3000. Dataset sudah tersedia di folder `data/`, jadi aplikasi langsung jalan tanpa database atau konfigurasi tambahan.
+
+Jika port 3000 sudah terpakai:
+
+```bash
+npm run dev -- -p 3100
+```
+
+Untuk mode produksi:
+
+```bash
+npm run build
+npm start
+```
+
+## Fitur
+
+### 1. Ringkasan & Pemain
+- Kartu ringkasan: jumlah pemain, validitas data, top skor, dan pemain dengan gol terbanyak di atas xG.
+- Grafik komposisi posisi pemain.
+- Bukti idempotensi: membersihkan data dua kali menghasilkan data yang sama.
+- Tabel pemain yang bisa dicari (tanpa perlu mengetik aksen), difilter per posisi, dan diurutkan. Tabel menampilkan 100 baris teratas; data lengkap tersedia lewat **Download CSV**.
+
+### 2. Lab Univariat & Outlier
+- Mean, median, modus, varians, simpangan baku, kuartil, desil ke-9, dan skewness untuk 7 variabel.
+- Histogram gol dengan pagar atas Tukey serta daftar pemain outlier.
+- Perbandingan grafik bersumbu Y terpotong (menyesatkan) dengan grafik yang mulai dari 0 (jujur).
+
+### 3. Lab Bivariat & Regresi
+- Heatmap korelasi Pearson 7×7.
+- Scatter plot dan garis regresi OLS untuk xG vs gol dan tembakan vs gol.
+- Peringatan multikolinearitas untuk pasangan variabel dengan |r| ≥ 0,60.
+
+### 4. Probabilitas & LLN
+- Perbandingan distribusi gol dengan model Poisson dan Binomial, termasuk rasio over-dispersion.
+- Simulasi Hukum Bilangan Besar dengan jumlah percobaan, peluang, dan seed yang bisa diubah.
+- Tabel kontingensi 2×2 dan kalkulator Teorema Bayes untuk melihat efek base-rate neglect.
+
+### 5. ScoutPulse AI & API
+- Model Gaussian Naive Bayes yang memprediksi apakah seorang pemain termasuk pencetak gol elit (10% teratas).
+- Confusion matrix, akurasi, precision, dan recall, dibandingkan dengan baseline yang selalu menebak kelas mayoritas.
+- Form untuk menguji `POST /api/classify`, lengkap dengan contoh input valid (200) dan input mustahil (422).
+
+Hasil model pada dataset bawaan (413 data latih, 177 data uji, ambang elit ≥ 4 gol):
+
+| Metrik | Nilai |
+|---|---|
+| Akurasi | 92,1% |
+| Baseline | 84,7% |
+| Precision | 72,4% |
+| Recall | 77,8% |
+
+## Perintah
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Menjalankan server pengembangan |
+| `npm run build` | Membuat build produksi |
+| `npm start` | Menjalankan build produksi |
+| `npm run lint` | Memeriksa tipe TypeScript |
+| `npm run verify` | Menguji data, perhitungan, model, dan validasi API |
+| `npm run scrape` | Memperbarui dataset musim 2024/25 |
+| `npm run scrape -- 2023` | Mengambil musim lain (2023 berarti 2023/24) |
+
+## Konfigurasi (opsional)
+
+Salin `.env.example` menjadi `.env.local`, lalu isi yang diperlukan:
+
+| Variabel | Kegunaan |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | URL proyek Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Kunci publik Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Kunci server untuk menulis ke Supabase. **Rahasia.** |
+| `SCRAPE_TOKEN` | Token untuk tombol scrape di mode produksi. **Rahasia.** |
+| `SCRAPE_HEADLESS` | Isi `false` untuk menampilkan jendela browser saat scraping |
+
+Hanya `.env.example` yang boleh di-commit. Jangan beri awalan `NEXT_PUBLIC_` pada nilai rahasia, karena awalan itu bisa membuatnya terbaca di browser.
+
+### Supabase
+
+1. Jalankan isi `supabase/schema.sql` di SQL Editor Supabase.
+2. Isi ketiga variabel Supabase di `.env.local`, lalu nyalakan ulang server.
+3. Jalankan `npm run scrape` untuk mengisi tabel. Data hanya terkirim jika scraping berhasil.
+
+Aplikasi membaca musim terbaru dari Supabase. Jika Supabase belum diatur, kosong, atau tidak bisa dihubungi, aplikasi memakai `data/laliga_players.csv`.
+
+### Tombol scrape
+
+Di mode produksi, tombol **Scrape & Update Pemain** nonaktif sampai `SCRAPE_TOKEN` diisi. Setelah itu, browser meminta token saat tombol diklik. Jika `SCRAPE_TOKEN` tidak diisi, mode pengembangan tidak meminta token. `npm run scrape` tidak pernah membutuhkannya.
+
+## Cara kerja scraper
+
+Scraper mencoba tiga sumber secara berurutan:
+
+1. Halaman Understat secara langsung.
+2. Halaman yang sama lewat browser Chromium (Playwright).
+3. Arsip halaman Understat di Wayback Machine.
+
+Jika semuanya gagal, scraper menampilkan error dan dataset lama tidak diubah. Untuk memakai langkah kedua, pasang Chromium sekali:
+
+```bash
+npx playwright install chromium
+```
+
+## API
+
+| Endpoint | Fungsi |
+|---|---|
+| `GET /api/health` | Status aplikasi, dataset, dan Supabase |
+| `GET /api/dataset` | Data pemain; tambahkan `?format=csv` untuk mengunduh CSV |
+| `GET /api/analytics/univariate` | Statistik deskriptif dan outlier |
+| `GET /api/analytics/bivariate` | Korelasi dan regresi |
+| `GET /api/analytics/distributions` | Kecocokan Poisson dan Binomial |
+| `GET /api/analytics/lln?n=2000&p=0.4&seed=2025` | Simulasi Hukum Bilangan Besar |
+| `POST /api/analytics/bayes` | Tabel kontingensi dan kalkulator Bayes |
+| `GET /api/model/metrics` | Evaluasi model |
+| `POST /api/classify` | Prediksi untuk satu pemain |
+| `POST /api/scrape` | Memperbarui dataset |
+
+Contoh prediksi:
+
+```bash
+curl -X POST http://localhost:3000/api/classify \
+  -H "Content-Type: application/json" \
+  -d '{"minutes":1200,"xg":8.5,"shots":42,"key_passes":22,"assists":5}'
+```
+
+Input yang tidak masuk akal ditolak dengan HTTP 422, misalnya angka negatif, menit di atas 3420, atau xG yang melebihi jumlah tembakan.
+
+## Struktur proyek
+
+```
+data/                  Dataset CSV dan metadata
+scripts/               Perintah scrape dan verify
+src/app/               Halaman dan API
+src/components/        Tab dashboard
+src/lib/analytics/     Statistik, probabilitas, dan model
+src/lib/scraper/       Scraper Understat
+supabase/schema.sql    Skema database
+```
+
+Teknologi: Next.js 16, React 19, TypeScript 7, Tailwind CSS 4, Recharts 3, Zod 4, Supabase, dan Playwright.
+
+## Keterbatasan
+
+- **Sumber data sedang bermasalah.** Per 18 Desember 2026, Understat menampilkan halaman pemeliharaan dan Wayback Machine membatasi permintaan (HTTP 429), sehingga `npm run scrape` bisa gagal. Dataset bawaan tetap bisa dipakai.
+- **Musim yang belum selesai saat diarsipkan bisa tidak lengkap.** Periksa tanggal "Data per" di bagian atas dashboard.
+- **Posisi pemain adalah perkiraan.** Understat mengurutkan kode posisi menurut abjad dan aplikasi memakai yang pertama, jadi pemain serbabisa bisa tercatat sebagai bek. `SUB` berarti pemain hanya tampil sebagai pengganti.
+- **Prediksi model bukan penilaian scouting lengkap.** Model hanya melihat menit bermain, xG, tembakan, operan kunci, dan assist dalam satu musim.
