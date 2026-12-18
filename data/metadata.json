@@ -1,0 +1,9 @@
+{
+  "source": "csv_fallback",
+  "source_url": "https://web.archive.org/web/20250525232349id_/https://understat.com/league/La_liga/2024",
+  "season": "2024",
+  "scraped_at": "2025-05-25T23:23:49.000Z",
+  "status": "fallback",
+  "notes": "Understat tidak menyajikan data saat ini. Memakai arsip asli Understat (Wayback Machine) per 2025-05-25: 590 pemain.",
+  "rows_count": 590
+}
